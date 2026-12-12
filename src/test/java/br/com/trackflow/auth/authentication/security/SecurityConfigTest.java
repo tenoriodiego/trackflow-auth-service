@@ -13,7 +13,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
-import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -69,17 +68,8 @@ class SecurityConfigTest {
                                 .andExpect(content().string(email));
         }
 
-        @Test
-        void shouldAllowAccessToPublicEndpointWithoutToken()
-                        throws Exception {
-
-                mockMvc.perform(get("/api/auth/login"))
-                                .andExpect(status().isOk())
-                                .andExpect(content().string("public"));
-        }
-
         @RestController
-        static class TestController {
+        static class SecurityTestController {
 
                 @GetMapping("/api/test/protected")
                 String protectedEndpoint(
@@ -87,9 +77,5 @@ class SecurityConfigTest {
                         return authentication.getName();
                 }
 
-                @GetMapping("/api/auth/login")
-                String publicEndpoint() {
-                        return "public";
-                }
         }
 }

@@ -3,6 +3,7 @@ package br.com.trackflow.auth.authentication.security;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -33,13 +34,23 @@ public class SecurityConfig {
                                                 .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 
                                 .authorizeHttpRequests(auth -> auth
-                                                .requestMatchers(
+                                                .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+
+                                                .requestMatchers(HttpMethod.POST,
                                                                 "/api/users",
                                                                 "/api/auth/login",
-                                                                "/api/auth/refresh",
+                                                                "/api/auth/refresh")
+                                                .permitAll()
+
+                                                .requestMatchers(
                                                                 "/swagger-ui/**",
                                                                 "/v3/api-docs/**")
                                                 .permitAll()
+
+                                                .requestMatchers(
+                                                                "/actuator/health")
+                                                .permitAll()
+
                                                 .anyRequest().authenticated())
 
                                 .exceptionHandling(exception -> exception
