@@ -1,3 +1,4 @@
+
 package br.com.trackflow.auth.authentication.service;
 
 import java.util.stream.Collectors;
@@ -35,7 +36,10 @@ public class AuthenticationService {
                                 .orElseThrow(() -> new UserNotFoundException(
                                                 "Usuário não encontrado."));
 
-                String accessToken = jwtService.generateAccessToken(user.getEmail());
+                String accessToken = jwtService.generateAccessToken(
+                                user.getEmail(),
+                                user.getId());
+
                 String refreshToken = refreshTokenService.createRefreshToken(user);
 
                 return new LoginResponse(accessToken, refreshToken, "Bearer");
@@ -60,8 +64,11 @@ public class AuthenticationService {
                 RefreshTokenService.RotationResult result = refreshTokenService
                                 .rotateRefreshToken(request.refreshToken());
 
+                User user = result.user();
+
                 String accessToken = jwtService.generateAccessToken(
-                                result.user().getEmail());
+                                user.getEmail(),
+                                user.getId());
 
                 return new LoginResponse(
                                 accessToken,

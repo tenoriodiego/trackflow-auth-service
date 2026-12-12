@@ -4,12 +4,15 @@ package br.com.trackflow.auth.authentication.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.Optional;
+import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,21 +27,12 @@ import br.com.trackflow.auth.authentication.dto.LoginRequest;
 import br.com.trackflow.auth.authentication.dto.LoginResponse;
 import br.com.trackflow.auth.authentication.dto.RefreshTokenRequest;
 import br.com.trackflow.auth.authentication.exception.InvalidRefreshTokenException;
-import br.com.trackflow.auth.user.entity.User;
-import br.com.trackflow.auth.user.repository.UserRepository;
-
-import java.util.Set;
-import java.util.NoSuchElementException;
-
 import br.com.trackflow.auth.role.entity.Role;
 import br.com.trackflow.auth.role.entity.RoleName;
 import br.com.trackflow.auth.shared.exception.UserNotFoundException;
 import br.com.trackflow.auth.user.dto.AuthenticatedUserResponse;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import br.com.trackflow.auth.user.entity.User;
+import br.com.trackflow.auth.user.repository.UserRepository;
 
 @ExtendWith(MockitoExtension.class)
 class AuthenticationServiceTest {
@@ -72,13 +66,17 @@ class AuthenticationServiceTest {
                                 "diego@trackflow.com",
                                 "12345678");
 
-                User user = new User();
-                user.setEmail("diego@trackflow.com");
+                User user = User.builder()
+                                .id(1L)
+                                .email("diego@trackflow.com")
+                                .build();
 
                 when(userRepository.findByEmailIgnoreCase("diego@trackflow.com"))
                                 .thenReturn(Optional.of(user));
 
-                when(jwtService.generateAccessToken("diego@trackflow.com"))
+                when(jwtService.generateAccessToken(
+                                "diego@trackflow.com",
+                                1L))
                                 .thenReturn("jwt-token");
 
                 when(refreshTokenService.createRefreshToken(user))
@@ -92,8 +90,14 @@ class AuthenticationServiceTest {
 
                 verify(authenticationManager).authenticate(
                                 any(UsernamePasswordAuthenticationToken.class));
-                verify(userRepository).findByEmailIgnoreCase("diego@trackflow.com");
-                verify(jwtService).generateAccessToken("diego@trackflow.com");
+
+                verify(userRepository).findByEmailIgnoreCase(
+                                "diego@trackflow.com");
+
+                verify(jwtService).generateAccessToken(
+                                "diego@trackflow.com",
+                                1L);
+
                 verify(refreshTokenService).createRefreshToken(user);
         }
 
@@ -105,20 +109,27 @@ class AuthenticationServiceTest {
 
                 when(authenticationManager.authenticate(
                                 any(UsernamePasswordAuthenticationToken.class)))
-                                .thenThrow(new BadCredentialsException("Credenciais inválidas."));
+                                .thenThrow(new BadCredentialsException(
+                                                "Credenciais inválidas."));
 
                 assertThatThrownBy(() -> authenticationService.login(request))
                                 .isInstanceOf(BadCredentialsException.class);
 
-                verifyNoInteractions(userRepository, jwtService, refreshTokenService);
+                verifyNoInteractions(
+                                userRepository,
+                                jwtService,
+                                refreshTokenService);
         }
 
         @Test
         void shouldRefreshAccessAndRefreshTokens() {
-                User user = new User();
-                user.setEmail("diego@trackflow.com");
+                User user = User.builder()
+                                .id(1L)
+                                .email("diego@trackflow.com")
+                                .build();
 
-                RefreshTokenRequest request = new RefreshTokenRequest("old-refresh-token");
+                RefreshTokenRequest request = new RefreshTokenRequest(
+                                "old-refresh-token");
 
                 RefreshTokenService.RotationResult rotationResult = new RefreshTokenService.RotationResult(
                                 user,
@@ -127,7 +138,9 @@ class AuthenticationServiceTest {
                 when(refreshTokenService.rotateRefreshToken("old-refresh-token"))
                                 .thenReturn(rotationResult);
 
-                when(jwtService.generateAccessToken("diego@trackflow.com"))
+                when(jwtService.generateAccessToken(
+                                "diego@trackflow.com",
+                                1L))
                                 .thenReturn("new-access-token");
 
                 LoginResponse response = authenticationService.refresh(request);
@@ -136,31 +149,41 @@ class AuthenticationServiceTest {
                 assertThat(response.refreshToken()).isEqualTo("new-refresh-token");
                 assertThat(response.tokenType()).isEqualTo("Bearer");
 
-                verify(refreshTokenService).rotateRefreshToken("old-refresh-token");
-                verify(jwtService).generateAccessToken("diego@trackflow.com");
+                verify(refreshTokenService).rotateRefreshToken(
+                                "old-refresh-token");
+
+                verify(jwtService).generateAccessToken(
+                                "diego@trackflow.com",
+                                1L);
+
                 verifyNoInteractions(authenticationManager, userRepository);
         }
 
         @Test
         void shouldNotGenerateAccessTokenWhenRefreshTokenIsInvalid() {
-                RefreshTokenRequest request = new RefreshTokenRequest("invalid-refresh-token");
+                RefreshTokenRequest request = new RefreshTokenRequest(
+                                "invalid-refresh-token");
 
-                when(refreshTokenService.rotateRefreshToken("invalid-refresh-token"))
+                when(refreshTokenService.rotateRefreshToken(
+                                "invalid-refresh-token"))
                                 .thenThrow(new InvalidRefreshTokenException());
 
                 assertThatThrownBy(() -> authenticationService.refresh(request))
                                 .isInstanceOf(InvalidRefreshTokenException.class);
 
-                verify(jwtService, never()).generateAccessToken(any(String.class));
+                verify(jwtService, never()).generateAccessToken(
+                                anyString(),
+                                anyLong());
+
                 verifyNoInteractions(authenticationManager, userRepository);
         }
 
         @Test
         void shouldReturnAuthenticatedUserWithRoles() {
-                // Arrange
                 String email = "diego@trackflow.com";
 
                 RoleName roleName = RoleName.values()[0];
+
                 Role role = Role.builder()
                                 .id(1L)
                                 .name(roleName)
@@ -174,12 +197,10 @@ class AuthenticationServiceTest {
                                 .build();
 
                 when(userRepository.findByEmailIgnoreCase(email))
-                                .thenReturn(java.util.Optional.of(user));
+                                .thenReturn(Optional.of(user));
 
-                // Act
                 AuthenticatedUserResponse response = authenticationService.getAuthenticatedUser(email);
 
-                // Assert
                 assertThat(response.id()).isEqualTo(1L);
                 assertThat(response.name()).isEqualTo("Diego");
                 assertThat(response.email()).isEqualTo(email);
@@ -190,7 +211,6 @@ class AuthenticationServiceTest {
 
         @Test
         void shouldReturnAuthenticatedUserWithoutRoles() {
-                // Arrange
                 String email = "diego@trackflow.com";
 
                 User user = User.builder()
@@ -201,12 +221,10 @@ class AuthenticationServiceTest {
                                 .build();
 
                 when(userRepository.findByEmailIgnoreCase(email))
-                                .thenReturn(java.util.Optional.of(user));
+                                .thenReturn(Optional.of(user));
 
-                // Act
                 AuthenticatedUserResponse response = authenticationService.getAuthenticatedUser(email);
 
-                // Assert
                 assertThat(response.id()).isEqualTo(1L);
                 assertThat(response.name()).isEqualTo("Diego");
                 assertThat(response.email()).isEqualTo(email);
@@ -215,15 +233,12 @@ class AuthenticationServiceTest {
 
         @Test
         void shouldThrowExceptionWhenAuthenticatedUserDoesNotExist() {
-                // Arrange
                 String email = "inexistente@trackflow.com";
 
                 when(userRepository.findByEmailIgnoreCase(email))
-                                .thenReturn(java.util.Optional.empty());
+                                .thenReturn(Optional.empty());
 
-                // Act & Assert
-                assertThatThrownBy(
-                                () -> authenticationService.getAuthenticatedUser(email))
+                assertThatThrownBy(() -> authenticationService.getAuthenticatedUser(email))
                                 .isInstanceOf(UserNotFoundException.class)
                                 .hasMessage("Usuário não encontrado.");
 
@@ -232,22 +247,19 @@ class AuthenticationServiceTest {
 
         @Test
         void shouldThrowExceptionWhenUserIsNotFoundAfterAuthentication() {
-                // Arrange
                 LoginRequest request = new LoginRequest(
                                 "diego@trackflow.com",
                                 "12345678");
 
                 when(userRepository.findByEmailIgnoreCase(request.email()))
-                                .thenReturn(java.util.Optional.empty());
+                                .thenReturn(Optional.empty());
 
-                // Act & Assert
                 assertThatThrownBy(() -> authenticationService.login(request))
                                 .isInstanceOf(UserNotFoundException.class)
                                 .hasMessage("Usuário não encontrado.");
 
                 verify(authenticationManager).authenticate(
-                                org.mockito.ArgumentMatchers.any(
-                                                UsernamePasswordAuthenticationToken.class));
+                                any(UsernamePasswordAuthenticationToken.class));
 
                 verifyNoInteractions(jwtService, refreshTokenService);
         }
