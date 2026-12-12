@@ -1,265 +1,264 @@
-# 🔐 TrackFlow Auth Service
+# 🧪 Testing — TrackFlow Auth Service
 
-Microsserviço de autenticação e gerenciamento de usuários do **TrackFlow**, projeto de portfólio desenvolvido com Java e Spring Boot.
+Este documento descreve a estratégia de testes utilizada no **TrackFlow Auth Service**, incluindo os testes implementados, ferramentas utilizadas e instruções para execução da suíte.
 
-O serviço oferece cadastro de usuários, autenticação, emissão e renovação de tokens JWT e consulta dos dados do usuário autenticado.
+> **Status:** Suíte de testes em evolução. O projeto possui testes unitários e de integração para cadastro de usuários, autenticação JWT, gerenciamento de tokens e segurança dos endpoints.
 
-> **Status:** em desenvolvimento. A implementação atual inclui cadastro, autenticação JWT, refresh tokens, documentação OpenAPI e testes automatizados. Consulte os endpoints e instruções abaixo para executar a versão atual.
+---
 
-## 📌 Sobre o TrackFlow
+## 1. 🎯 Objetivo
 
-O TrackFlow é um projeto de portfólio voltado à demonstração prática de desenvolvimento backend Java, com evolução incremental para uma arquitetura baseada em microsserviços.
+Os testes têm como objetivo garantir o comportamento esperado das regras de negócio e dos mecanismos de segurança do serviço de autenticação.
 
-Tecnologias e conceitos previstos no ecossistema incluem APIs REST, Spring Boot, Spring Security, PostgreSQL, Flyway, testes automatizados, mensageria, processamento em lote, cloud e CI/CD. Nem todos esses recursos fazem parte deste microsserviço neste momento.
+A estratégia contempla testes unitários, testes de camada web e testes de integração, buscando validar tanto os fluxos de sucesso quanto os cenários de erro.
 
-## 🛠️ Tecnologias
+### Escopo atual
 
-- Java 21
-- Spring Boot 4.1.1
-- Spring Web MVC
-- Spring Security
-- Spring Data JPA / Hibernate
-- Bean Validation
-- PostgreSQL
-- Flyway
-- BCrypt para hash de senhas
-- JWT com JJWT
-- Springdoc OpenAPI / Swagger UI
-- JUnit 5, Mockito e Spring Boot Test
-- Testcontainers para testes com PostgreSQL, quando habilitado na configuração de testes
-- Maven
+- Testes unitários do `UserService`.
+- Testes unitários do `AuthenticationService`.
+- Testes unitários do `JwtService`.
+- Testes de configuração de segurança.
+- Testes de integração dos mecanismos de autenticação.
+- Validação das regras de cadastro.
+- Validação da geração e extração de claims JWT.
+- Validação de autenticação e autorização.
+- Tratamento de exceções de negócio.
+- Verificação das interações com repositories e dependências.
 
-## 🏗️ Organização do código
+---
 
-O projeto organiza o código por funcionalidade/domínio, separando autenticação, usuários, roles e componentes compartilhados.
+## 2. 🛠️ Ferramentas utilizadas
 
-```text
-br.com.trackflow.auth
-├── authentication
-│   ├── controller
-│   ├── dto
-│   ├── security
-│   └── service
-├── role
-│   ├── entity
-│   └── repository
-├── shared
-│   ├── config
-│   └── exception
-└── user
-    ├── controller
-    ├── dto
-    ├── entity
-    ├── repository
-    └── service
-```
+### JUnit 5
 
-A estrutura acima resume os principais pacotes; classes adicionais podem existir conforme a implementação evolui.
+Framework utilizado para criação e execução dos testes automatizados.
 
-## 🔐 Funcionalidades
+### Mockito
 
-- Cadastro de usuários com validação de entrada
-- Normalização do e-mail para letras minúsculas
-- Verificação de e-mail duplicado
-- Hash de senha com BCrypt
-- Atribuição da role padrão `ROLE_CUSTOMER`
-- Login com emissão de access token JWT e refresh token
-- Renovação de tokens por refresh token
-- Endpoint protegido para consultar o usuário autenticado
-- Proteção de endpoints com Spring Security e filtro JWT
-- Tratamento centralizado de exceções
-- Documentação OpenAPI / Swagger UI
+Utilizado para simular dependências e validar interações entre os componentes.
 
-## 👤 Usuários e roles
+### AssertJ
 
-O cadastro inclui nome, e-mail e senha. A senha não deve ser retornada nas respostas da API.
+Utilizado para realizar asserções dos resultados dos testes de maneira legível.
 
-Roles previstas no serviço:
+### Spring Boot Test
 
-- `ROLE_ADMIN`
-- `ROLE_OPERATOR`
-- `ROLE_CUSTOMER`
+Utilizado para testes que necessitam do contexto e dos recursos de teste do Spring Boot.
 
-Novos usuários recebem `ROLE_CUSTOMER` por padrão.
+### MockMvc
 
-## 🌐 Endpoints
+Utilizado para simular requisições HTTP e validar respostas dos endpoints e regras de segurança sem iniciar um servidor HTTP real.
 
-| Método | Endpoint | Descrição | Acesso |
-|---|---|---|---|
-| `POST` | `/api/users` | Cadastrar usuário | Público |
-| `POST` | `/api/auth/login` | Autenticar e obter tokens | Público |
-| `POST` | `/api/auth/refresh` | Renovar tokens | Público |
-| `GET` | `/api/auth/me` | Consultar usuário autenticado | JWT obrigatório |
+---
 
-### Cadastrar usuário
+## 3. 🧩 Estratégia de testes
 
-`POST /api/users`
+Os testes são organizados de acordo com a responsabilidade de cada componente.
 
-Exemplo de requisição:
+### Testes unitários
 
-```json
-{
-  "name": "José Diego",
-  "email": "diego@trackflow.com",
-  "password": "SenhaForte123"
-}
-```
+Validam regras de negócio isoladamente, utilizando Mockito para simular dependências externas.
 
-Resposta esperada: `201 Created`.
-
-```json
-{
-  "id": 1,
-  "name": "José Diego",
-  "email": "diego@trackflow.com",
-  "enabled": true
-}
-```
-
-Os valores acima são ilustrativos; o identificador e os dados retornados dependem da execução.
-
-### Login
-
-`POST /api/auth/login`
-
-```json
-{
-  "email": "diego@trackflow.com",
-  "password": "SenhaForte123"
-}
-```
-
-O login retorna um access token, um refresh token e o tipo de token. Use o access token nas rotas protegidas:
-
-```http
-Authorization: Bearer <access_token>
-```
-
-### Renovar tokens
-
-`POST /api/auth/refresh`
-
-```json
-{
-  "refreshToken": "<refresh_token>"
-}
-```
-
-Envie um refresh token válido para solicitar um novo conjunto de tokens. Tokens inválidos ou expirados devem ser rejeitados.
-
-### Consultar usuário autenticado
-
-`GET /api/auth/me`
-
-Requer o cabeçalho:
-
-```http
-Authorization: Bearer <access_token>
-```
-
-Retorna os dados do usuário associado ao token, incluindo suas roles.
-
-## ⚠️ Validações e erros
-
-O cadastro valida campos obrigatórios, formato do e-mail e limites definidos no DTO de registro. O e-mail é normalizado para lowercase e deve ser único. A senha deve atender às regras de tamanho e é armazenada usando BCrypt.
-
-Principais códigos HTTP utilizados:
-
-- `201 Created`: usuário cadastrado.
-- `200 OK`: operação de autenticação bem-sucedida.
-- `400 Bad Request`: dados de entrada inválidos.
-- `401 Unauthorized`: credenciais inválidas, token ausente ou token inválido/expirado em endpoint protegido.
-- `409 Conflict`: e-mail já cadastrado.
-
-As respostas específicas dependem do tipo de erro tratado pela aplicação.
-
-## 🗄️ Banco de dados e migrations
-
-O serviço utiliza PostgreSQL e Flyway para controlar a evolução do schema. O Hibernate deve validar o schema existente, em vez de criá-lo automaticamente.
-
-As migrations ficam em:
+Exemplo:
 
 ```text
-src/main/resources/db/migration
+UserService
+    │
+    ├── UserRepository       → Mock
+    ├── RoleRepository       → Mock
+    └── PasswordEncoder      → Mock
 ```
 
-Antes de executar a aplicação, crie um banco PostgreSQL para o serviço, por exemplo `trackflow_auth`, e configure o acesso no arquivo de ambiente.
+### Testes de camada web
 
-## ⚙️ Configuração local
+Utilizam `@WebMvcTest` e `MockMvc` para validar o comportamento HTTP e as regras de segurança.
 
-Use Java 21 e o Maven Wrapper incluído no repositório. Configure as variáveis de ambiente necessárias para o banco de dados e para os tokens. Exemplo ilustrativo:
+### Testes de integração
 
-```properties
-DB_URL=jdbc:postgresql://localhost:5432/trackflow_auth
-DB_USERNAME=postgres
-DB_PASSWORD=altere_esta_senha
-DB_DRIVER=org.postgresql.Driver
-SERVER_PORT=8081
-JWT_SECRET=substitua_por_um_segredo_forte
-JWT_EXPIRATION=3600
-JWT_REFRESH_TOKEN_TIME=604800
+Utilizam o contexto Spring Boot para verificar o funcionamento integrado dos componentes de autenticação e segurança.
+
+---
+
+## 4. 🧪 UserServiceTest
+
+Arquivo:
+
+```text
+src/test/java/br/com/trackflow/auth/user/service/UserServiceTest.java
 ```
 
-> **Segurança:** não versione o arquivo `.env` nem segredos reais. Use um segredo JWT forte e apropriado ao algoritmo configurado. Em ambientes compartilhados ou de produção, injete segredos por variáveis de ambiente ou pelo gerenciador de segredos da plataforma.
+São documentados 6 cenários de teste:
 
-Confirme no `application.properties`/configuração da aplicação o local em que o projeto lê o arquivo `.env` e o valor de porta efetivamente configurado. O exemplo acima considera a configuração documentada do projeto.
+| Cenário | Descrição |
+|---|---|
+| `shouldRegisterUserSuccessfully` | Cadastro de usuário com dados válidos |
+| `shouldThrowExceptionWhenEmailAlreadyExists` | Rejeição de e-mail duplicado |
+| `shouldThrowExceptionWhenCustomerRoleDoesNotExist` | Tratamento de role inexistente |
+| `shouldEncodePasswordBeforeSaving` | Criptografia da senha antes da persistência |
+| `shouldNormalizeEmailBeforeSaving` | Normalização do e-mail |
+| `shouldAssignCustomerRoleToNewUser` | Atribuição da role padrão |
 
-## 🚀 Como executar
+### Principais validações
 
-### 1. Clonar o repositório
+- Cadastro com dados válidos.
+- Normalização do e-mail.
+- Busca da `ROLE_CUSTOMER`.
+- Criptografia da senha.
+- Persistência do usuário.
+- Retorno correto do `UserResponse`.
+- Tratamento de exceções de negócio.
 
-```bash
-git clone <URL_DO_REPOSITORIO>
-cd trackflow-auth-service
+---
+
+## 5. 🔐 AuthenticationServiceTest
+
+Arquivo:
+
+```text
+src/test/java/br/com/trackflow/auth/authentication/service/AuthenticationServiceTest.java
 ```
 
-Substitua `<URL_DO_REPOSITORIO>` pela URL real do repositório.
+Os testes validam as principais operações de autenticação e gerenciamento de tokens.
 
-### 2. Criar o banco
+### Cenários contemplados
 
-No PostgreSQL, crie o banco configurado para o serviço, por exemplo:
+- Login com credenciais válidas.
+- Geração de Access Token e Refresh Token.
+- Inclusão do identificador do usuário na geração do JWT.
+- Renovação de tokens.
+- Rejeição de Refresh Token inválido.
+- Recuperação dos dados do usuário autenticado.
 
-```sql
-CREATE DATABASE trackflow_auth;
+A geração do Access Token considera o e-mail do usuário e seu identificador numérico (`Long`), permitindo que outros microsserviços identifiquem o usuário autenticado.
+
+---
+
+## 6. 🔑 JwtServiceTest
+
+Arquivo:
+
+```text
+src/test/java/br/com/trackflow/auth/authentication/service/JwtServiceTest.java
 ```
 
-### 3. Configurar o ambiente
+Valida a geração, extração e verificação dos tokens JWT.
 
-Crie o arquivo `.env` no local esperado pela configuração da aplicação e informe as variáveis necessárias. Não envie esse arquivo ao Git.
+### Cenários contemplados
 
-### 4. Executar a aplicação
+- Geração de Access Token.
+- Extração do e-mail armazenado na claim `sub`.
+- Extração do identificador numérico armazenado na claim `userId`.
+- Validação da assinatura e validade do token.
+- Rejeição de identificador nulo.
+- Rejeição de identificador igual ou inferior a zero.
+- Tratamento de token sem a claim `userId`.
+- Rejeição de token com assinatura inválida.
+
+Esses testes ajudam a garantir que o token carregue as informações necessárias para autenticação e integração entre microsserviços.
+
+---
+
+## 7. 🛡️ SecurityConfigTest
+
+Arquivo:
+
+```text
+src/test/java/br/com/trackflow/auth/authentication/security/SecurityConfigTest.java
+```
+
+Utiliza `@WebMvcTest` e `MockMvc` para validar as regras de segurança configuradas no Spring Security.
+
+### Cenários contemplados
+
+- Requisição a endpoint protegido sem token.
+- Acesso a endpoint protegido com JWT válido.
+
+O objetivo é verificar que endpoints protegidos não sejam acessados sem autenticação e que usuários autenticados consigam acessar os recursos autorizados.
+
+---
+
+## 8. 🔄 SecurityIntegrationTest
+
+Arquivo:
+
+```text
+src/test/java/br/com/trackflow/auth/authentication/security/SecurityIntegrationTest.java
+```
+
+Utiliza o contexto de integração do Spring Boot para validar o comportamento da segurança em conjunto com os componentes da aplicação.
+
+### Cenários contemplados
+
+- Acesso a endpoint protegido sem token.
+- Acesso a endpoint protegido com token inválido.
+- Validação do comportamento de autenticação dos endpoints protegidos.
+
+Esses testes verificam o funcionamento integrado do filtro JWT e da configuração de segurança.
+
+---
+
+## 9. 📊 Cenários de testes
+
+| Componente | Cobertura funcional |
+|---|---|
+| `UserServiceTest` | Cadastro, e-mail duplicado, role, senha e normalização |
+| `AuthenticationServiceTest` | Login, renovação de tokens e usuário autenticado |
+| `JwtServiceTest` | Geração, validação e extração de claims |
+| `SecurityConfigTest` | Proteção e autenticação de endpoints |
+| `SecurityIntegrationTest` | Comportamento integrado da segurança |
+
+A quantidade de cenários pode evoluir conforme novos testes forem adicionados.
+
+---
+
+## 10. 🧱 Padrão utilizado nos testes
+
+Os testes seguem, sempre que possível, a estrutura:
+
+```text
+Arrange
+   ↓
+Act
+   ↓
+Assert
+```
+
+### Arrange
+
+Configuração dos dados e comportamentos dos mocks.
+
+### Act
+
+Execução do método que está sendo testado.
+
+### Assert
+
+Validação do resultado obtido e das interações realizadas.
+
+Também são utilizadas verificações do Mockito, como:
+
+```java
+verify(...)
+```
+
+e:
+
+```java
+verify(..., never())
+```
+
+para garantir que determinadas dependências sejam ou não acionadas durante cada cenário.
+
+---
+
+## 11. ▶️ Executando os testes
+
+### Executar todos os testes
 
 Windows:
 
-```bat
-mvnw.cmd spring-boot:run
-```
-
-Linux/macOS:
-
-```bash
-./mvnw spring-boot:run
-```
-
-A porta deve corresponder à variável `SERVER_PORT` ou à configuração efetiva da aplicação.
-
-## 📚 Swagger / OpenAPI
-
-Com a aplicação em execução, verifique:
-
-- Swagger UI: `http://localhost:8081/swagger-ui.html`
-- OpenAPI JSON: `http://localhost:8081/v3/api-docs`
-
-Se a porta configurada for diferente de `8081`, ajuste a URL. A autenticação de endpoints protegidos pode ser testada no Swagger usando o esquema Bearer JWT, após obter um access token pelo login.
-
-## 🧪 Testes
-
-Executar todos os testes:
-
-Windows:
-
-```bat
-mvnw.cmd clean test
+```powershell
+.\mvnw.cmd clean test
 ```
 
 Linux/macOS:
@@ -268,45 +267,144 @@ Linux/macOS:
 ./mvnw clean test
 ```
 
-Executar uma classe específica:
+### Executar uma classe específica
 
-```bat
-mvnw.cmd -Dtest=UserServiceTest test
+Exemplo:
+
+```powershell
+.\mvnw.cmd -Dtest=UserServiceTest test
 ```
 
-Mais detalhes sobre estratégia, classes e cenários estão em [`TESTING.md`](TESTING.md).
+Para executar os testes de segurança:
 
-Testes que utilizam Testcontainers podem exigir Docker disponível e em execução, conforme a configuração usada pela suíte.
+```powershell
+.\mvnw.cmd "-Dtest=SecurityIntegrationTest,SecurityConfigTest" test
+```
 
-## 🗺️ Roadmap
+### Verificação completa
 
-- [x] Cadastro de usuários
-- [x] Persistência com PostgreSQL e migrations Flyway
-- [x] Hash de senha com BCrypt
-- [x] Tratamento centralizado de exceções
-- [x] Autenticação e tokens JWT
-- [x] Refresh token
-- [x] Endpoint de usuário autenticado
-- [x] Testes automatizados das camadas principais
-- [x] Documentação OpenAPI / Swagger
-- [ ] Revisão final da documentação e configuração para execução limpa
-- [ ] Avaliar testes de repositório e integração adicionais conforme necessidade
-- [ ] Configurar análise de cobertura com JaCoCo
-- [ ] Preparar deploy
-- [ ] Docker e CI/CD em etapa posterior
+Para executar a fase de verificação do Maven:
 
-## 🧩 Ecossistema TrackFlow
+```powershell
+.\mvnw.cmd clean verify
+```
 
-O Auth Service será um dos serviços do ecossistema TrackFlow. Outros microsserviços, mensageria, processamento em lote e integrações cloud serão adicionados gradualmente, em repositórios ou módulos próprios conforme a arquitetura evoluir.
+Testes que utilizam banco de dados ou Testcontainers podem exigir uma instância PostgreSQL ou Docker disponível, conforme a configuração da suíte.
 
-## 👨‍💻 Autor
+---
 
-**José Diego Tenório** — Desenvolvedor Backend Java
+## 12. 📈 Status atual
 
-- GitHub: [tenoriodiego](https://github.com/tenoriodiego)
-- LinkedIn: [tjdiegoss](https://linkedin.com/in/tjdiegoss)
+Os seguintes grupos de testes possuem implementação:
 
-## 📄 Licença
+```text
+UserServiceTest
+├── Cadastro de usuário
+├── E-mail duplicado
+├── Role inexistente
+├── Criptografia da senha
+├── Normalização do e-mail
+└── Atribuição da ROLE_CUSTOMER
 
-Projeto desenvolvido para estudo, portfólio e demonstração de conhecimentos em desenvolvimento backend Java. Uma licença específica poderá ser adicionada ao repositório quando definida.
+AuthenticationServiceTest
+├── Login
+├── Renovação de tokens
+├── Refresh Token inválido
+└── Usuário autenticado
 
+JwtServiceTest
+├── Geração de token
+├── Extração do subject
+├── Extração do userId
+├── Validação do token
+├── Identificador inválido
+├── Claim ausente
+└── Assinatura inválida
+
+SecurityConfigTest
+├── Endpoint protegido sem token
+└── Endpoint protegido com token válido
+
+SecurityIntegrationTest
+├── Endpoint protegido sem token
+├── Token inválido
+└── Autenticação integrada
+```
+
+**Importante:** a listagem representa os cenários documentados. A quantidade efetiva de testes aprovados deve ser confirmada pela execução completa da suíte.
+
+---
+
+## 13. 🗺️ Roadmap de testes
+
+### Implementado
+
+```text
+[x] UserServiceTest
+    [x] Cadastro
+    [x] E-mail duplicado
+    [x] Role inexistente
+    [x] Criptografia da senha
+    [x] Normalização do e-mail
+    [x] Atribuição da ROLE_CUSTOMER
+
+[x] AuthenticationServiceTest
+    [x] Login
+    [x] Renovação de tokens
+    [x] Refresh Token inválido
+    [x] Usuário autenticado
+
+[x] JwtServiceTest
+    [x] Geração de token
+    [x] Extração de claims
+    [x] Validação de token
+    [x] Identificador de usuário
+    [x] Assinatura inválida
+
+[x] SecurityConfigTest
+    [x] Endpoint protegido sem token
+    [x] Endpoint protegido com token válido
+
+[x] SecurityIntegrationTest
+    [x] Endpoint protegido sem token
+    [x] Token inválido
+    [x] Autenticação integrada
+```
+
+### Próximas etapas
+
+```text
+[ ] UserControllerTest
+    [ ] Cadastro com sucesso
+    [ ] Validação de dados
+    [ ] E-mail duplicado
+    [ ] Respostas HTTP
+
+[ ] Repository Tests
+    [ ] Consultas personalizadas
+    [ ] Persistência
+    [ ] Constraints
+
+[ ] Integration Tests
+    [ ] Testcontainers
+    [ ] PostgreSQL
+
+[ ] Test Coverage
+    [ ] JaCoCo
+```
+
+---
+
+## 14. 📌 Princípios
+
+A estratégia de testes do TrackFlow busca priorizar:
+
+- Testes legíveis.
+- Testes determinísticos.
+- Isolamento das regras de negócio.
+- Cobertura de cenários de sucesso e erro.
+- Validação do comportamento, não apenas da implementação.
+- Feedback rápido durante o desenvolvimento.
+- Testes que representem comportamentos reais da aplicação.
+
+A suíte será evoluída junto com o projeto, evitando a criação de testes artificiais apenas para aumentar métricas de cobertura.
